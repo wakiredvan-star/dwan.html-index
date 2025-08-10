@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Golden Maze Challenge — Play with Friends</title>
+  <meta name="description" content="Co-op maze game with WebRTC P2P. Golden background provided." />
+  <style>
+    :root{--gold:#d4af37;--dark:#0b1220}
+    *{box-sizing:border-box}
+    html,body{height:100%;margin:0;font-family:Inter,system-ui,Arial;background:#000}
+    body{
+      background-image: url('https://cdn.leonardo.ai/users/e10fbb7a-444d-4647-810a-cdc25eb4e8c5/generations/2c348d20-79fa-49cc-b04f-c44f11ba2a7e/segments/1:4:1/Lucid_Origin_Create_a_stunning_and_intricate_puzzle_game_backg_0.jpg');
+      background-size:cover;background-position:center;display:flex;align-items:center;justify-content:center;padding:24px;color:#111
+    }
+    .app{width:100%;max-width:1200px;background:linear-gradient(180deg, rgba(255,255,255,0.88), rgba(249,243,230,0.9));border-radius:14px;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,0.5)}
+    header{display:flex;justify-content:space-between;align-items:center;padding:14px 20px;border-bottom:1px solid rgba(0,0,0,0.06)}
+    .title{display:flex;gap:12px;align-items:center}
+    .badge{width:64px;height:64px;border-radius:10px;background:linear-gradient(180deg,var(--gold),#f3d88b);display:flex;align-items:center;justify-content:center;font-weight:900;color:#2b1f00}
+    main{display:grid;grid-template-columns:1fr 360px;gap:14px;padding:18px}
+
+    /* canvas area */
+    #gameWrap{background:rgba(255,255,255,0.86);padding:12px;border-radius:10px}
+    canvas{display:block;border-radius:6px;background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(0,0,0,0.02));width:100%;height:640px;max-height:80vh}
+
+    /* sidebar */
+    .panel{background:rgba(255,255,255,0.9);padding:12px;border-radius:10px}
+    .controls{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+    button{padding:8px 10px;border-radius:8px;border:0;cursor:pointer;font-weight:700}
+    .btn-primary{background:var(--gold);color:#1b1200}
+    .btn-ghost{background:transparent;border:1px solid rgba(0,0,0,0.06)}
+    textarea{width:100%;height:86px;border-radius:8px;padding:8px;border:1px solid rgba(0,0,0,0.08);resize:vertical}
+    input[type=text]{width:100%;padding:8px;border-radius:8px;border:1px solid rgba(0,0,0,0.08)}
+    .chat{max-height:200px;overflow:auto;padding:8px;border-radius:8px;background:rgba(250,250,250,0.6);border:1px solid rgba(0,0,0,0.03);margin-bottom:8px}
+    .meta{font-size:13px;color:#3b3020}
+    footer{padding:10px 14px;border-top:1px solid rgba(0,0,0,0.04);display:flex;justify-content:space-between}
+
+    @media (max-width:980px){main{grid-template-columns:1fr} canvas{height:520px}}
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div class="title">
+        <div class="badge">GM</div>
+        <div>
+          <div style="font-weight:900">Golden Maze Challenge</div>
+          <div style="font-size:13px;color:#5b4a31">Co-op maze — play with friends P2P (no server required)</div>
+        </div>
+      </div>
+      <div class="meta">Move: WASD or Arrow keys • Find the key & reach the exit together</div>
+    </header>
+
+    <main>
+      <div id="gameWrap">
+        <canvas id="gameCanvas" width="960" height="640"></canvas>
+        <div style="display:flex;gap:10px;margin-top:8px;align-items:center">
+          <button class="btn-primary" id="startBtn">Start Round</button>
+          <button class="btn-ghost" id="regenBtn">New Maze</button>
+          <div style="flex:1;text-align:right;color:#4a3f2b;font-weight:700">Time: <span id="timer">--</span></div>
+        </div>
+      </div>
+
+      <aside style="display:flex;flex-direction:column;gap:12px">
+        <div class="panel">
+          <div style="font-weight:800;margin-bottom:8px">Room / P2P</div>
+          <div class="controls">
+            <button class="btn-primary" id="hostBtn">Create Room</button>
+            <button class="btn-ghost" id="joinBtn">Join Room</button>
+          </div>
+          <div style="font-size:13px;margin-bottom:6px">Share this offer with a friend:</div>
+          <textarea id="localDesc" readonly placeholder="Offer will appear here..."></textarea>
+          <div style="font-size:13px;margin:10px 0 6px">Paste friend's answer here:</div>
+          <textarea id="remoteDesc" placeholder="Paste Answer / Offer and click Accept"></textarea>
+          <div style="display:flex;gap:8px;margin-top:8px">
+            <button class="btn-primary" id="acceptRemote">Accept</button>
+            <button class="btn-ghost" id="copyLocal">Copy Offer</button>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div style="font-weight:800;margin-bottom:8px">Chat</div>
+          <div class="chat" id="chatLog"></div>
+          <input type="text" id="chatInput" placeholder="Type message..." />
+          <div style="display:flex;gap:8px;margin-top:8px">
+            <button class="btn-primary" id="sendChat">Send</button>
+            <button class="btn-ghost" id="voiceBtn">Toggle Voice (optional)</button>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div style="font-weight:800;margin-bottom:8px">Players</div>
+          <div id="scoreboard"></div>
+        </div>
+      </aside>
+    </main>
+
+    <footer>
+      <div class="meta">© Golden Maze — P2P DataChannel sync • Background image by user</div>
+      <div class="meta">Tips: stick together, communicate, split tasks</div>
+    </footer>
+  </div>
+
+  <script>
+    // --------- Maze generator (recursive backtracker) ----------
+    class Maze {
+      constructor(cols, rows){ this.cols = cols; this.rows = rows; this.grid = []; this.stack = []; this.init(); }
+      init(){ for(let y=0;y<this.rows;y++){ const row=[]; for(let x=0;x<this.cols;x++) row.push({x,y,walls:[1,1,1,1],visited:false}); this.grid.push(row);} this.current=this.grid[0][0]; }
+      index(x,y){ if(x<0||y<0||x>=this.cols||y>=this.rows) return null; return this.grid[y][x]; }
+      neighbors(cell){ const n=[]; const {x,y}=cell; const up=this.index(x,y-1), right=this.index(x+1,y), down=this.index(x,y+1), left=this.index(x-1,y); if(up && !up.visited) n.push(up); if(right && !right.visited) n.push(right); if(down && !down.visited) n.push(down); if(left && !left.visited) n.push(left); return n; }
+      removeWalls(a,b){ const dx = b.x - a.x; const dy = b.y - a.y; if(dx===1){ a.walls[1]=0; b.walls[3]=0; } else if(dx===-1){ a.walls[3]=0; b.walls[1]=0; } else if(dy===1){ a.walls[2]=0; b.walls[0]=0; } else if(dy===-1){ a.walls[0]=0; b.walls[2]=0; } }
+      generate(){ this.grid.forEach(r=>r.forEach(c=>c.visited=false)); this.current = this.grid[0][0]; this.current.visited=true; this.stack=[]; while(true){ const n = this.neighbors(this.current); if(n.length>0){ const next = n[Math.floor(Math.random()*n.length)]; this.stack.push(this.current); this.removeWalls(this.current,next); this.current = next; this.current.visited=true; } else if(this.stack.length>0){ this.current = this.stack.pop(); } else break; } }
+    }
+
+    // --------- Game state & rendering ----------
+    const canvas = document.getElementById('gameCanvas'); const ctx = canvas.getContext('2d');
+    let TILE = 32; // will be scaled
+    let cols = 24, rows = 18; // base grid
+    function fitCanvas(){ const w = canvas.clientWidth; const h = canvas.clientHeight; canvas.width = Math.floor(w); canvas.height = Math.floor(h); }
+    window.addEventListener('resize', ()=>{ fitCanvas(); draw(); }); fitCanvas();
+
+    let maze = new Maze(cols, rows); maze.generate();
+    let players = {}; const localId = 'P_' + Math.random().toString(36).slice(2,7);
+    let local = {id:localId,x:0,y:0,color:'#0033aa',name:'You'}; players[localId]=local;
+    let keyPos = {x:cols-1,y:rows-1,got:false}; let exitPos={x:cols-1,y:0}; let roundActive=false; let timer=0, timerInterval=null;
+
+    function worldToPixel(cellX,cellY){ const pad = 10; const cw = canvas.width - pad*2; const ch = canvas.height - pad*2; const tileW = Math.floor(cw/cols); const tileH = Math.floor(ch/rows); TILE = Math.max(20, Math.min(tileW,tileH)); const ox = Math.round((canvas.width - TILE*cols)/2); const oy = Math.round((canvas.height - TILE*rows)/2); return {x: ox + cellX*TILE, y: oy + cellY*TILE, size: TILE}; }
+
+    function draw(){ ctx.clearRect(0,0,canvas.width,canvas.height);
+      // subtle overlay to blend background
+      ctx.fillStyle='rgba(0,0,0,0.18)'; ctx.fillRect(0,0,canvas.width,canvas.height);
+      // draw maze walls
+      for(let y=0;y<rows;y++)for(let x=0;x<cols;x++){ const cell = maze.grid[y][x]; const p = worldToPixel(x,y); ctx.strokeStyle='rgba(20,20,20,0.9)'; ctx.lineWidth=2; if(cell.walls[0]){ ctx.beginPath(); ctx.moveTo(p.x,p.y); ctx.lineTo(p.x+p.size,p.y); ctx.stroke(); } if(cell.walls[1]){ ctx.beginPath(); ctx.moveTo(p.x+p.size,p.y); ctx.lineTo(p.x+p.size,p.y+p.size); ctx.stroke(); } if(cell.walls[2]){ ctx.beginPath(); ctx.moveTo(p.x,p.y+p.size); ctx.lineTo(p.x+p.size,p.y+p.size); ctx.stroke(); } if(cell.walls[3]){ ctx.beginPath(); ctx.moveTo(p.x,p.y); ctx.lineTo(p.x,p.y+p.size); ctx.stroke(); } }
+
+      // draw key
+      if(!keyPos.got){ const pk = worldToPixel(keyPos.x,keyPos.y); ctx.fillStyle = 'gold'; ctx.beginPath(); ctx.ellipse(pk.x+pk.size/2, pk.y+pk.size/2, pk.size*0.25, pk.size*0.35, 0, 0, Math.PI*2); ctx.fill(); }
+      // draw exit
+      const pe = worldToPixel(exitPos.x,exitPos.y); ctx.fillStyle='rgba(200,80,30,0.92)'; ctx.fillRect(pe.x+pe.size*0.12, pe.y+pe.size*0.12, pe.size*0.76, pe.size*0.76);
+
+      // draw players
+      Object.values(players).forEach(p=>{ const pp = worldToPixel(p.x,p.y); ctx.fillStyle = p.color || '#008800'; ctx.beginPath(); ctx.arc(pp.x+pp.size/2, pp.y+pp.size/2, pp.size*0.36, 0, Math.PI*2); ctx.fill(); ctx.fillStyle='#fff'; ctx.font = Math.max(10,pp.size*0.18)+'px sans-serif'; ctx.textAlign='center'; ctx.fillText(p.name || p.id, pp.x+pp.size/2, pp.y+pp.size-4); });
+
+      // overlay HUD
+      ctx.fillStyle='rgba(255,255,255,0.06)'; ctx.fillRect(12,12,180,42); ctx.fillStyle='#fff'; ctx.font='14px sans-serif'; ctx.fillText('Players: ' + Object.keys(players).length, 20, 32);
+    }
+
+    draw();
+
+    // --------- Movement logic (grid-based) ----------
+    window.addEventListener('keydown',(e)=>{
+      if(!roundActive) return;
+      const k = e.key;
+      let dx=0, dy=0;
+      if(k==='ArrowUp' || k==='w' || k==='W') dy=-1;
+      if(k==='ArrowDown' || k==='s' || k==='S') dy=1;
+      if(k==='ArrowLeft' || k==='a' || k==='A') dx=-1;
+      if(k==='ArrowRight' || k==='d' || k==='D') dx=1;
+      if(dx===0 && dy===0) return;
+      moveLocal(dx,dy);
+    });
+
+    function canMove(x,y,dx,dy){ const cell = maze.grid[y][x]; if(dx===1) return cell.walls[1]===0; if(dx===-1) return cell.walls[3]===0; if(dy===1) return cell.walls[2]===0; if(dy===-1) return cell.walls[0]===0; return false; }
+
+    function moveLocal(dx,dy){ const nx = local.x + dx; const ny = local.y + dy; if(nx<0||ny<0||nx>=cols||ny>=rows) return; if(!canMove(local.x,local.y,dx,dy)) return; local.x=nx; local.y=ny; players[localId]=local; draw(); checkPickup(); broadcast({type:'move', who:localId, x:local.x, y:local.y}); }
+
+    function checkPickup(){ if(!keyPos.got && local.x===keyPos.x && local.y===keyPos.y){ keyPos.got=true; appendChat('System','Key picked by ' + local.name); broadcast({type:'key', who:localId}); } if(keyPos.got && local.x===exitPos.x && local.y===exitPos.y){ appendChat('System', local.name + ' reached exit. Round complete!'); endRound(true); broadcast({type:'win', who:localId}); } }
+
+    // --------- Round control ----------
+    document.getElementById('startBtn').addEventListener('click', ()=>{ startRound(120); });
+    document.getElementById('regenBtn').addEventListener('click', ()=>{ regenMaze(); });
+
+    function regenMaze(){ maze = new Maze(cols,rows); maze.generate(); keyPos = {x:Math.max(1,cols-2), y:Math.max(1,rows-2), got:false}; exitPos={x:cols-1,y:0}; // reset players to start
+      Object.values(players).forEach(p=>{ p.x=0; p.y=0; }); draw(); }
+
+    function startRound(seconds){ regenMaze(); roundActive=true; timer=seconds; document.getElementById('timer').textContent = timer + 's'; if(timerInterval) clearInterval(timerInterval); timerInterval = setInterval(()=>{ timer--; document.getElementById('timer').textContent = timer + 's'; if(timer<=0){ clearInterval(timerInterval); endRound(false); } },1000); appendChat('System','Round started: ' + seconds + ' seconds'); broadcast({type:'start', seconds}); }
+
+    function endRound(won){ roundActive=false; if(timerInterval) clearInterval(timerInterval); appendChat('System', won? 'You won!' : 'Time up!'); }
+
+    // --------- Chat & UI helpers ----------
+    function appendChat(who,msg){ const log = document.getElementById('chatLog'); const d = document.createElement('div'); d.style.padding='6px 8px'; d.style.borderBottom='1px solid rgba(0,0,0,0.03)'; d.innerHTML = `<strong>${who}:</strong> ${escapeHtml(msg)}`; log.prepend(d); }
+    function escapeHtml(s){ return (s||'').toString().replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":"&#39;"})[c]); }
+    document.getElementById('sendChat').addEventListener('click', ()=>{ const t = document.getElementById('chatInput').value.trim(); if(!t) return; appendChat(local.name, t); broadcast({type:'chat', who:localId, text:t}); document.getElementById('chatInput').value=''; });
+
+    function updateScoreboard(){ const sb = document.getElementById('scoreboard'); sb.innerHTML=''; Object.values(players).forEach(p=>{ const el = document.createElement('div'); el.style.padding='6px 8px'; el.style.borderBottom='1px solid rgba(0,0,0,0.03)'; el.innerHTML = `<strong>${p.name || p.id}</strong> — (${p.x},${p.y})`; sb.appendChild(el); }); }
+
+    // --------- WebRTC DataChannel (manual signaling copy/paste) ----------
+    let pc=null, dc=null; const servers={iceServers:[{urls:['stun:stun.l.google.com:19302']}]};
+    const hostBtn = document.getElementById('hostBtn'), joinBtn = document.getElementById('joinBtn'); const localDesc = document.getElementById('localDesc'), remoteDesc = document.getElementById('remoteDesc'); const acceptRemote = document.getElementById('acceptRemote'), copyLocal = document.getElementById('copyLocal');
+
+    hostBtn.addEventListener('click', async ()=>{ await createPeer(true); });
+    joinBtn.addEventListener('click', async ()=>{ await createPeer(false); });
+
+    async function createPeer(isHost){ pc && pc.close(); pc = new RTCPeerConnection(servers);
+      pc.oniceconnectionstatechange = ()=>{ document.getElementById('timer').textContent = pc.iceConnectionState; };
+      pc.onicecandidate = (e)=>{ if(e.candidate===null){ localDesc.value = JSON.stringify(pc.localDescription); } };
+      if(isHost){ dc = pc.createDataChannel('gm'); setupDC(); const offer = await pc.createOffer(); await pc.setLocalDescription(offer); localDesc.value = 'Generating offer... wait a moment'; }
+      else { pc.ondatachannel = (e)=>{ dc = e.channel; setupDC(); } }
+      pc.onconnectionstatechange = ()=>{ document.getElementById('timer').textContent = pc.connectionState; }
+      appendChat('System', isHost? 'Offer created — copy and send to friend' : 'Ready to accept offer — paste it and click Accept');
+      copyLocal.addEventListener('click', ()=>{ if(!localDesc.value) return alert('No text to copy'); navigator.clipboard.writeText(localDesc.value).then(()=> alert('Copied')); });
+    }
+
+    acceptRemote.addEventListener('click', async ()=>{
+      const txt = remoteDesc.value.trim(); if(!txt) return alert('Paste text first');
+      try{
+        const desc = JSON.parse(txt);
+        if(desc.type === 'offer'){
+          await pc.setRemoteDescription(desc);
+          const answer = await pc.createAnswer(); await pc.setLocalDescription(answer);
+          localDesc.value = JSON.stringify(pc.localDescription);
+          appendChat('System','Answer created — send it to host');
+        } else if(desc.type === 'answer'){
+          await pc.setRemoteDescription(desc);
+          appendChat('System','Answer accepted — connection should start');
+        } else alert('Unknown description type');
+      } catch(err){ alert('Error: ' + err.message); }
+    });
+
+    function setupDC(){ dc.onopen = ()=>{ appendChat('System','Data channel open'); sendStateFull(); }; dc.onclose = ()=>{ appendChat('System','Data channel closed'); }; dc.onerror = (e)=>console.error(e); dc.onmessage = (ev)=>{ try{ handleMsg(JSON.parse(ev.data)); }catch(e){ console.error('bad msg',e); } } }
+
+    function handleMsg(msg){ if(msg.type==='chat'){ appendChat(msg.who, msg.text); }
+      else if(msg.type==='announce'){ addRemotePlayer(msg.id,msg.name,msg.color); }
+      else if(msg.type==='move'){ if(!players[msg.who]) addRemotePlayer(msg.who,'Guest','#aa0000'); players[msg.who].x = msg.x; players[msg.who].y = msg.y; updateScoreboard(); draw(); }
+      else if(msg.type==='key'){ keyPos.got=true; appendChat('System','Key taken by remote'); draw(); }
+      else if(msg.type==='start'){ startRound(msg.seconds); }
+      else if(msg.type==='win'){ appendChat('System','Remote says someone won'); endRound(true); }
+      else if(msg.type==='stateFull'){ // sync all
+        if(msg.players) { Object.keys(msg.players).forEach(id=>{ players[id]=msg.players[id]; }); updateScoreboard(); draw(); }
+        if(msg.key) keyPos = msg.key; if(msg.exit) exitPos = msg.exit;
+      }
+    }
+
+    function broadcast(obj){ try{ if(dc && dc.readyState==='open') dc.send(JSON.stringify(obj)); }catch(e){ console.warn('no dc'); } }
+
+    function addRemotePlayer(id,name,color){ if(!players[id]) players[id] = {id,name:name||id,x:0,y:0,color:color||'#aa0000'}; updateScoreboard(); }
+
+    // announce self and send state
+    function sendStateFull(){ broadcast({type:'announce', id:localId, name:local.name, color:local.color}); const snapshot = {players, key:keyPos, exit:exitPos}; broadcast({type:'stateFull', players:snapshot.players, key:snapshot.key, exit:snapshot.exit}); }
+
+    // when creating local moves, send them
+    function broadcastMove(){ broadcast({type:'move', who:localId, x:local.x, y:local.y}); }
+
+    // ensure our broadcast is used in moveLocal
+    const origMoveLocal = moveLocal; moveLocal = function(dx,dy){ origMoveLocal(dx,dy); broadcastMove(); };
+
+    // initial setup
+    regenMaze(); draw(); updateScoreboard(); appendChat('System','Welcome! Use Create Room to play P2P with a friend.');
+  </script>
+</body>
+</html>
